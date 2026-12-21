@@ -1,4 +1,5 @@
 """Support for Schluter DITRA-HEAT-E-WIFI Thermostats."""
+
 from __future__ import annotations
 
 import logging
@@ -27,7 +28,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import ATTR_TEMPERATURE
 from homeassistant.const import UnitOfTemperature
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.exceptions import ConfigEntryAuthFailed, ServiceValidationError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import (
     DataUpdateCoordinator,
@@ -57,12 +58,8 @@ async def async_setup_entry(
 class SchluterThermostat(SchluterEntity, ClimateEntity):
     """Define an Schluter Thermostat Entity."""
 
-    _attr_hvac_modes = [HVACMode.HEAT, HVACMode.AUTO, HVACMode.OFF]
-    _attr_supported_features = (
-        ClimateEntityFeature.TARGET_TEMPERATURE
-        | ClimateEntityFeature.TURN_ON
-        | ClimateEntityFeature.TURN_OFF
-    )
+    _attr_hvac_modes = [HVACMode.HEAT, HVACMode.AUTO]
+    _attr_supported_features = ClimateEntityFeature.TARGET_TEMPERATURE
     _enable_turn_on_off_backwards_compatibility: bool = False
 
     coordinator: DataUpdateCoordinator[dict[str, dict[str, Thermostat]]]
@@ -100,9 +97,9 @@ class SchluterThermostat(SchluterEntity, ClimateEntity):
             == REGULATION_MODE_SCHEDULE
         ):
             self._attr_hvac_mode = HVACMode.AUTO
-        elif (
-            self.coordinator.data[self._attr_unique_id].regulation_mode
-            == REGULATION_MODE_MANUAL
+        elif self.coordinator.data[self._attr_unique_id].regulation_mode in (
+            REGULATION_MODE_MANUAL,
+            REGULATION_MODE_AWAY,
         ):
             self._attr_hvac_mode = HVACMode.HEAT
         else:
@@ -152,7 +149,9 @@ class SchluterThermostat(SchluterEntity, ClimateEntity):
         return self.coordinator.data[self._attr_unique_id].max_temp
 
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
-        """Set the hvac mode"""
+        """Set the HVAC mode."""
+        if hvac_mode not in self._attr_hvac_modes:
+            raise ServiceValidationError("This thermostat mode is not supported")
         if hvac_mode == self._attr_hvac_mode:
             return
 
@@ -163,10 +162,8 @@ class SchluterThermostat(SchluterEntity, ClimateEntity):
 
         if hvac_mode == HVACMode.AUTO:
             regulation_mode = REGULATION_MODE_SCHEDULE
-        elif hvac_mode == HVACMode.HEAT:
-            regulation_mode = REGULATION_MODE_MANUAL
         else:
-            regulation_mode = REGULATION_MODE_AWAY
+            regulation_mode = REGULATION_MODE_MANUAL
 
         try:
             await self._api.async_set_regulation_mode(
