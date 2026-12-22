@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 import logging
@@ -14,8 +15,6 @@ from aioschluter import (
     InvalidUserPasswordError,
     SchluterApi,
 )
-import async_timeout
-
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME, Platform
 from homeassistant.core import HomeAssistant
@@ -88,7 +87,7 @@ class SchluterDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def _async_update_data(self) -> dict[str, Any]:
         try:
-            async with async_timeout.timeout(10):
+            async with asyncio.timeout(10):
                 if self._sessionid is None:
                     self._sessionid = await self._api.async_get_sessionid(
                         self._username,

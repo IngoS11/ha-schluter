@@ -1,5 +1,5 @@
 colorlog==6.10.1
-homeassistant==2025.1.0
+homeassistant==2026.12.3
 pip>=23.0
 ruff==0.17.3
 
