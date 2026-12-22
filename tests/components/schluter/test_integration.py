@@ -7,13 +7,15 @@ from types import SimpleNamespace
 
 import pytest
 
-from homeassistant.components.climate.const import PRESET_AWAY
+from aioschluter.const import REGULATION_MODE_SCHEDULE
+from homeassistant.components.climate.const import HVACMode
 from homeassistant.helpers import entity_registry as er
 
 from custom_components.schluter.const import (
     CONF_ENABLE_ENERGY_SENSOR,
     CONF_ENABLE_HEATING_EVENT,
     CONF_ENABLE_ONLINE_STATUS_SENSOR,
+    PRESET_SCHEDULE,
 )
 from custom_components.schluter.diagnostics import async_get_config_entry_diagnostics
 
@@ -65,7 +67,9 @@ async def test_options_disable_optional_entities(
     assert hass.states.get("event.living_room_heating_event") is None
 
 
-async def test_climate_preset_mode(hass, setup_integration, thermostat_payload) -> None:
+async def test_climate_preset_mode(
+    hass, setup_integration, thermostat_payload
+) -> None:
     """Test climate preset mode support and API mapping."""
     registry = er.async_get(hass)
     climate_entries = [
@@ -76,15 +80,22 @@ async def test_climate_preset_mode(hass, setup_integration, thermostat_payload) 
         if entry.domain == "climate"
     ]
     climate_entity_id = climate_entries[0].entity_id
+    climate_state = hass.states.get(climate_entity_id)
+    assert climate_state is not None
+    assert climate_state.attributes["hvac_modes"] == [HVACMode.HEAT]
+    assert climate_state.attributes["preset_modes"] == ["manual", "schedule"]
 
     await hass.services.async_call(
         "climate",
         "set_preset_mode",
-        {"entity_id": climate_entity_id, "preset_mode": PRESET_AWAY},
+        {"entity_id": climate_entity_id, "preset_mode": PRESET_SCHEDULE},
         blocking=True,
     )
 
-    assert thermostat_payload["thermostat_1"].regulation_mode == 3
+    assert (
+        thermostat_payload["thermostat_1"].regulation_mode
+        == REGULATION_MODE_SCHEDULE
+    )
 
 
 async def test_energy_sensor_uses_elapsed_time(

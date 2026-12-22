@@ -26,7 +26,7 @@ async def test_user_flow_success(hass, patch_schluter_api) -> None:
     )
 
     assert result["type"] == "create_entry"
-    assert result["title"] == "test_user"
+    assert result["title"] == "Schluter Systems"
 
 
 async def test_user_flow_invalid_credentials(hass, patch_schluter_api) -> None:
