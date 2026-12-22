@@ -18,16 +18,24 @@ from custom_components.schluter.const import (
 from custom_components.schluter.diagnostics import async_get_config_entry_diagnostics
 
 
-async def test_unique_ids_use_serial_number(hass, setup_integration) -> None:
-    """Test entities use serial-based unique IDs."""
+async def test_existing_entities_keep_legacy_unique_ids(
+    hass, setup_integration
+) -> None:
+    """Test existing climate and sensor IDs stay stable across updates."""
     registry = er.async_get(hass)
     schluter_entries = er.async_entries_for_config_entry(
         registry, setup_integration.entry_id
     )
 
-    assert schluter_entries
-    for entry in schluter_entries:
-        assert "SERIAL123" in entry.unique_id
+    unique_ids = {entry.unique_id for entry in schluter_entries}
+    assert {
+        "thermostat_1",
+        "Living Room-temperature",
+        "Living Room-target-temperature",
+        "Living Room-power",
+        "Living Room-monetary",
+        "Living Room-energy",
+    } <= unique_ids
 
 
 async def test_options_disable_optional_entities(
@@ -35,7 +43,7 @@ async def test_options_disable_optional_entities(
 ) -> None:
     """Test options flow toggles optional entity creation."""
     from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
     mock_config_entry = MockConfigEntry(
         domain="schluter",

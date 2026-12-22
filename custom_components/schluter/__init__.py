@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import timedelta
 import logging
 from typing import Any
 
@@ -45,6 +45,9 @@ async def async_setup(hass: HomeAssistant, config: Config) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: SchluterConfigEntry) -> bool:
     """Set up Schluter from a config entry."""
+    if entry.title != "Schluter Systems":
+        hass.config_entries.async_update_entry(entry, title="Schluter Systems")
+
     username: str = entry.data[CONF_USERNAME]
     password: str = entry.data[CONF_PASSWORD]
 

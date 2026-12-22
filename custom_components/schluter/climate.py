@@ -13,7 +13,6 @@ from aioschluter import (
     Thermostat,
 )
 from aioschluter.const import (
-    REGULATION_MODE_AWAY,
     REGULATION_MODE_MANUAL,
     REGULATION_MODE_SCHEDULE,
 )
@@ -23,8 +22,6 @@ from homeassistant.components.climate.const import (
     ClimateEntityFeature,
     HVACAction,
     HVACMode,
-    PRESET_AWAY,
-    PRESET_NONE,
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import ATTR_TEMPERATURE, UnitOfTemperature
@@ -56,12 +53,10 @@ async def async_setup_entry(
 class SchluterThermostat(SchluterEntity, ClimateEntity):
     """Representation of a Schluter thermostat."""
 
-    _attr_hvac_modes = [HVACMode.HEAT, HVACMode.AUTO, HVACMode.OFF]
-    _attr_preset_modes = [PRESET_MANUAL, PRESET_SCHEDULE, PRESET_AWAY, PRESET_NONE]
+    _attr_hvac_modes = [HVACMode.HEAT]
+    _attr_preset_modes = [PRESET_MANUAL, PRESET_SCHEDULE]
     _attr_supported_features = (
         ClimateEntityFeature.TARGET_TEMPERATURE
-        | ClimateEntityFeature.TURN_ON
-        | ClimateEntityFeature.TURN_OFF
         | ClimateEntityFeature.PRESET_MODE
     )
     _enable_turn_on_off_backwards_compatibility: bool = False
@@ -77,25 +72,22 @@ class SchluterThermostat(SchluterEntity, ClimateEntity):
         """Initialize a Schluter thermostat entity."""
         super().__init__(coordinator, thermostat_id)
         self._api = api
-        self._attr_unique_id = f"{self.serial_number}-climate"
+        # Keep the ID used by the released integration so existing entities
+        # remain attached to their registry entries after an update.
+        self._attr_unique_id = thermostat_id
 
     @property
     def hvac_mode(self) -> HVACMode:
-        """Return the current HVAC mode."""
-        regulation_mode = self.thermostat.regulation_mode
-        if regulation_mode == REGULATION_MODE_SCHEDULE:
-            return HVACMode.AUTO
-        if regulation_mode == REGULATION_MODE_MANUAL:
-            return HVACMode.HEAT
-        return HVACMode.OFF
+        """Return the supported HVAC mode."""
+        return HVACMode.HEAT
 
     @property
-    def temperature_unit(self) -> str:
+    def native_temperature_unit(self) -> str:
         """Return the temperature unit used by the API."""
         return UnitOfTemperature.CELSIUS
 
     @property
-    def current_temperature(self) -> float:
+    def native_current_temperature(self) -> float:
         """Return the current temperature."""
         return self.thermostat.temperature
 
@@ -107,7 +99,7 @@ class SchluterThermostat(SchluterEntity, ClimateEntity):
         return HVACAction.IDLE
 
     @property
-    def target_temperature(self) -> float:
+    def native_target_temperature(self) -> float:
         """Return the target temperature."""
         return self.thermostat.set_point_temp
 
@@ -127,31 +119,15 @@ class SchluterThermostat(SchluterEntity, ClimateEntity):
         regulation_mode = self.thermostat.regulation_mode
         if regulation_mode == REGULATION_MODE_SCHEDULE:
             return PRESET_SCHEDULE
-        if regulation_mode == REGULATION_MODE_MANUAL:
-            return PRESET_MANUAL
-        if regulation_mode == REGULATION_MODE_AWAY:
-            return PRESET_AWAY
-        return PRESET_NONE
+        return PRESET_MANUAL
 
-    async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
-        """Set the HVAC mode."""
-        if hvac_mode == HVACMode.AUTO:
-            regulation_mode = REGULATION_MODE_SCHEDULE
-        elif hvac_mode == HVACMode.HEAT:
-            regulation_mode = REGULATION_MODE_MANUAL
-        else:
-            regulation_mode = REGULATION_MODE_AWAY
-
-        await self._async_set_regulation_mode(regulation_mode)
+    async def async_set_hvac_mode(self, _hvac_mode: HVACMode) -> None:
+        """Keep the supported HVAC mode fixed to heat."""
 
     async def async_set_preset_mode(self, preset_mode: str) -> None:
         """Set the climate preset mode."""
         if preset_mode == PRESET_SCHEDULE:
             regulation_mode = REGULATION_MODE_SCHEDULE
-        elif preset_mode == PRESET_MANUAL:
-            regulation_mode = REGULATION_MODE_MANUAL
-        elif preset_mode == PRESET_AWAY:
-            regulation_mode = REGULATION_MODE_AWAY
         else:
             regulation_mode = REGULATION_MODE_MANUAL
 

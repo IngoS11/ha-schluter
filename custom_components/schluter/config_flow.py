@@ -62,7 +62,9 @@ class SchluterConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
                     return self.async_abort(reason="reauth_successful")
 
                 self._abort_if_unique_id_configured()
-                return self.async_create_entry(title=username, data=user_input)
+                return self.async_create_entry(
+                    title="Schluter Systems", data=user_input
+                )
 
             errors["base"] = error or "unknown"
 

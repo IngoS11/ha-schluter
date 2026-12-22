@@ -40,6 +40,7 @@ class SchluterSensorDescription(SensorEntityDescription):
     """Describes Schluter sensor entities."""
 
     suffix: str
+    unique_id_suffix: str
     value_fn: SensorValueFn | None = None
 
 
@@ -47,6 +48,7 @@ SENSOR_DESCRIPTIONS: tuple[SchluterSensorDescription, ...] = (
     SchluterSensorDescription(
         key="temperature",
         suffix="Current Temperature",
+        unique_id_suffix="-temperature",
         device_class=SensorDeviceClass.TEMPERATURE,
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
         state_class=SensorStateClass.MEASUREMENT,
@@ -55,6 +57,7 @@ SENSOR_DESCRIPTIONS: tuple[SchluterSensorDescription, ...] = (
     SchluterSensorDescription(
         key="target_temperature",
         suffix="Target Temperature",
+        unique_id_suffix="-target-temperature",
         device_class=SensorDeviceClass.TEMPERATURE,
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
         state_class=SensorStateClass.MEASUREMENT,
@@ -63,6 +66,7 @@ SENSOR_DESCRIPTIONS: tuple[SchluterSensorDescription, ...] = (
     SchluterSensorDescription(
         key="power",
         suffix="Power",
+        unique_id_suffix="-power",
         device_class=SensorDeviceClass.POWER,
         native_unit_of_measurement=UnitOfPower.WATT,
         state_class=SensorStateClass.MEASUREMENT,
@@ -73,14 +77,15 @@ SENSOR_DESCRIPTIONS: tuple[SchluterSensorDescription, ...] = (
     SchluterSensorDescription(
         key="price",
         suffix="Price",
-        device_class=SensorDeviceClass.MONETARY,
+        unique_id_suffix="-monetary",
         native_unit_of_measurement="$/kWh",
-        state_class=SensorStateClass.TOTAL,
+        state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda thermostat: thermostat.kwh_charge,
     ),
     SchluterSensorDescription(
         key="energy",
         suffix="Energy",
+        unique_id_suffix="-energy",
         device_class=SensorDeviceClass.ENERGY,
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         state_class=SensorStateClass.TOTAL_INCREASING,
@@ -128,7 +133,11 @@ class SchluterSensor(SchluterEntity, RestoreEntity, SensorEntity):
         super().__init__(coordinator, thermostat_id)
         self.entity_description = description
         self._attr_name = f"{self.thermostat.name} {description.suffix}"
-        self._attr_unique_id = f"{self.serial_number}-{description.key}-sensor"
+        # Preserve the legacy IDs, which were based on thermostat name and
+        # sensor type, so updates reuse existing Home Assistant entities.
+        self._attr_unique_id = (
+            f"{self.thermostat.name}{description.unique_id_suffix}"
+        )
         self._last_update_timestamp: datetime | None = None
         self._attr_native_value: float | None = None
 
