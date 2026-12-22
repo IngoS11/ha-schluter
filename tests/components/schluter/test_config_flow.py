@@ -9,6 +9,7 @@ from custom_components.schluter.const import (
     CONF_ENABLE_ENERGY_SENSOR,
     CONF_ENABLE_HEATING_EVENT,
     CONF_ENABLE_ONLINE_STATUS_SENSOR,
+    CONF_ENABLE_PRICE_SENSOR,
     DOMAIN,
 )
 
@@ -74,6 +75,7 @@ async def test_options_flow_init(hass, mock_config_entry) -> None:
         {
             CONF_ENABLE_ONLINE_STATUS_SENSOR: False,
             CONF_ENABLE_ENERGY_SENSOR: False,
+            CONF_ENABLE_PRICE_SENSOR: False,
             CONF_ENABLE_HEATING_EVENT: False,
         },
     )
@@ -81,5 +83,6 @@ async def test_options_flow_init(hass, mock_config_entry) -> None:
     assert result["data"] == {
         CONF_ENABLE_ONLINE_STATUS_SENSOR: False,
         CONF_ENABLE_ENERGY_SENSOR: False,
+        CONF_ENABLE_PRICE_SENSOR: False,
         CONF_ENABLE_HEATING_EVENT: False,
     }

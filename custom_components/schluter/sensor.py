@@ -25,7 +25,9 @@ from homeassistant.util import dt as dt_util
 from . import SchluterData
 from .const import (
     CONF_ENABLE_ENERGY_SENSOR,
+    CONF_ENABLE_PRICE_SENSOR,
     DEFAULT_ENABLE_ENERGY_SENSOR,
+    DEFAULT_ENABLE_PRICE_SENSOR,
     DOMAIN,
     ZERO_WATTS,
 )
@@ -105,11 +107,17 @@ async def async_setup_entry(
         CONF_ENABLE_ENERGY_SENSOR,
         DEFAULT_ENABLE_ENERGY_SENSOR,
     )
+    enable_price_sensor = config_entry.options.get(
+        CONF_ENABLE_PRICE_SENSOR,
+        DEFAULT_ENABLE_PRICE_SENSOR,
+    )
 
     entities: list[SchluterSensor] = []
     for thermostat_id in data.coordinator.data:
         for description in SENSOR_DESCRIPTIONS:
             if description.key == "energy" and not enable_energy_sensor:
+                continue
+            if description.key == "price" and not enable_price_sensor:
                 continue
             entities.append(
                 SchluterSensor(data.coordinator, thermostat_id, description)

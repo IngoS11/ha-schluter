@@ -15,6 +15,7 @@ from custom_components.schluter.const import (
     CONF_ENABLE_ENERGY_SENSOR,
     CONF_ENABLE_HEATING_EVENT,
     CONF_ENABLE_ONLINE_STATUS_SENSOR,
+    CONF_ENABLE_PRICE_SENSOR,
     PRESET_SCHEDULE,
 )
 from custom_components.schluter.diagnostics import async_get_config_entry_diagnostics
@@ -53,6 +54,7 @@ async def test_options_disable_optional_entities(
         options={
             CONF_ENABLE_ONLINE_STATUS_SENSOR: False,
             CONF_ENABLE_ENERGY_SENSOR: False,
+            CONF_ENABLE_PRICE_SENSOR: False,
             CONF_ENABLE_HEATING_EVENT: False,
         },
         unique_id="test_user",
@@ -63,6 +65,7 @@ async def test_options_disable_optional_entities(
     await hass.async_block_till_done()
 
     assert hass.states.get("sensor.living_room_energy") is None
+    assert hass.states.get("sensor.living_room_price") is None
     assert hass.states.get("binary_sensor.living_room_online_status") is None
     assert hass.states.get("event.living_room_heating_event") is None
 
