@@ -15,9 +15,11 @@ from .const import (
     CONF_ENABLE_ENERGY_SENSOR,
     CONF_ENABLE_HEATING_EVENT,
     CONF_ENABLE_ONLINE_STATUS_SENSOR,
+    CONF_ENABLE_PRICE_SENSOR,
     DEFAULT_ENABLE_ENERGY_SENSOR,
     DEFAULT_ENABLE_HEATING_EVENT,
     DEFAULT_ENABLE_ONLINE_STATUS_SENSOR,
+    DEFAULT_ENABLE_PRICE_SENSOR,
 )
 
 
@@ -60,6 +62,13 @@ class SchluterOptionsFlowHandler(OptionsFlow):
                     default=options.get(
                         CONF_ENABLE_ENERGY_SENSOR,
                         DEFAULT_ENABLE_ENERGY_SENSOR,
+                    ),
+                ): bool,
+                vol.Required(
+                    CONF_ENABLE_PRICE_SENSOR,
+                    default=options.get(
+                        CONF_ENABLE_PRICE_SENSOR,
+                        DEFAULT_ENABLE_PRICE_SENSOR,
                     ),
                 ): bool,
                 vol.Required(
