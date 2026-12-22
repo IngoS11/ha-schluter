@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import datetime, timedelta
 import logging
 from typing import Any
 
@@ -15,8 +16,6 @@ from aioschluter import (
     SchluterApi,
     Thermostat,
 )
-import async_timeout
-
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
@@ -122,7 +121,7 @@ class SchluterDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Thermostat]]
     async def _async_update_data(self) -> dict[str, Thermostat]:
         """Fetch thermostat data from the API."""
         try:
-            async with async_timeout.timeout(10):
+            async with asyncio.timeout(10):
                 if self._sessionid is None:
                     self._sessionid = await self._api.async_get_sessionid(
                         self._username,
