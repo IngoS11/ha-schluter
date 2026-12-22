@@ -1,7 +1,7 @@
 colorlog==6.10.1
-homeassistant==2025.1.0
+homeassistant==2026.12.3
 pip>=26.2.2
-ruff==0.15.20
+ruff==0.17.3
 
 -r requirements.test.txt
 
