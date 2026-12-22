@@ -150,6 +150,7 @@ class SchluterDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Thermostat]]
                 thermostats = await self._api.async_get_current_thermostats(
                     self._sessionid
                 )
+                self._log_thermostat_updates(thermostats)
                 self._capture_heating_transitions(thermostats)
                 return thermostats
 
@@ -167,6 +168,7 @@ class SchluterDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Thermostat]]
                 thermostats = await self._api.async_get_current_thermostats(
                     self._sessionid
                 )
+                self._log_thermostat_updates(thermostats)
                 self._capture_heating_transitions(thermostats)
                 _LOGGER.debug("Thermostat request succeeded after session renewal")
                 return thermostats
@@ -188,6 +190,21 @@ class SchluterDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Thermostat]]
 
         except (ApiError, ClientConnectorError) as err:
             raise UpdateFailed(err) from err
+
+    @staticmethod
+    def _log_thermostat_updates(thermostats: dict[str, Thermostat]) -> None:
+        """Log the values returned by each thermostat at debug level."""
+        for thermostat in thermostats.values():
+            _LOGGER.debug(
+                "Thermostat update for %s: temperature=%s °C, target=%s °C, "
+                "regulation_mode=%s, heating=%s, online=%s",
+                thermostat.name,
+                thermostat.temperature,
+                thermostat.set_point_temp,
+                thermostat.regulation_mode,
+                thermostat.is_heating,
+                thermostat.is_online,
+            )
 
     def _capture_heating_transitions(self, thermostats: dict[str, Thermostat]) -> None:
         """Track heating transitions for event entities."""
