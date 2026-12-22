@@ -4,4 +4,4 @@ aioresponses
 pytest
 pytest-cov
 pre-commit
-pytest-homeassistant-custom-component
+pytest-homeassistant==2026.12.3
