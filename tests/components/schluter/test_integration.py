@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+import logging
 from types import SimpleNamespace
 
 import pytest
@@ -10,6 +11,7 @@ import pytest
 from aioschluter.const import REGULATION_MODE_SCHEDULE
 from homeassistant.components.climate.const import HVACMode
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.update_coordinator import UpdateFailed
 
 from custom_components.schluter.const import (
     CONF_ENABLE_ENERGY_SENSOR,
@@ -99,6 +101,41 @@ async def test_climate_preset_mode(
         thermostat_payload["thermostat_1"].regulation_mode
         == REGULATION_MODE_SCHEDULE
     )
+
+
+async def test_coordinator_recovers_after_expired_session(
+    setup_integration, patch_schluter_api
+) -> None:
+    """Test one rejected session triggers login and recovers on retry."""
+    coordinator = setup_integration.runtime_data.coordinator
+    expired_session = coordinator.session_id
+    assert expired_session is not None
+    patch_schluter_api.rejected_session_ids.add(expired_session)
+
+    data = await coordinator._async_update_data()
+
+    assert patch_schluter_api.login_count == 2
+    assert coordinator.session_id == "test_user-session-2"
+    assert "thermostat_1" in data
+
+
+async def test_coordinator_surfaces_rejected_replacement_session(
+    setup_integration, patch_schluter_api, caplog
+) -> None:
+    """Test a rejected replacement session is logged without session IDs."""
+    coordinator = setup_integration.runtime_data.coordinator
+    patch_schluter_api.reject_all_sessions = True
+
+    with caplog.at_level(logging.DEBUG, logger="custom_components.schluter"):
+        with pytest.raises(UpdateFailed, match="Cloud rejected the renewed session"):
+            await coordinator._async_update_data()
+
+    assert patch_schluter_api.login_count == 2
+    messages = " ".join(record.getMessage() for record in caplog.records)
+    assert "cloud rejected the active session" in messages.lower()
+    assert "cloud login succeeded after session rejection" in messages.lower()
+    assert "rejected the thermostat request after session renewal" in messages.lower()
+    assert "test_user-session" not in messages
 
 
 async def test_energy_sensor_uses_elapsed_time(
@@ -194,4 +231,4 @@ async def test_coordinator_renews_expired_naive_session_timestamp(
     await coordinator.async_refresh()
 
     assert coordinator.last_update_success
-    assert coordinator.session_id == "test_user-session"
+    assert coordinator.session_id == "test_user-session-2"

@@ -154,16 +154,28 @@ class SchluterDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Thermostat]]
                 return thermostats
 
         except InvalidSessionIdError:
+            _LOGGER.debug("The cloud rejected the active session; attempting login")
             try:
                 self._sessionid = await self._api.async_get_sessionid(
                     self._username,
                     self._password,
                 )
+                _LOGGER.debug(
+                    "Cloud login succeeded after session rejection; "
+                    "retrying thermostat request"
+                )
                 thermostats = await self._api.async_get_current_thermostats(
                     self._sessionid
                 )
                 self._capture_heating_transitions(thermostats)
+                _LOGGER.debug("Thermostat request succeeded after session renewal")
                 return thermostats
+
+            except InvalidSessionIdError as err:
+                _LOGGER.debug(
+                    "The cloud rejected the thermostat request after session renewal"
+                )
+                raise UpdateFailed("Cloud rejected the renewed session") from err
 
             except InvalidUserPasswordError as err:
                 raise ConfigEntryAuthFailed from err
