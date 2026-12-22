@@ -1,101 +1,35 @@
-[![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
-[![ha-schluter](https://img.shields.io/github/v/release/IngoS11/ha-schluter.svg?1)](https://github.com/IngoS11/ha-schluter) ![Maintenance](https://img.shields.io/maintenance/yes/2025.svg)
+[![HACS](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
+[![Latest release](https://img.shields.io/github/v/release/IngoS11/ha-schluter?include_prereleases)](https://github.com/IngoS11/ha-schluter/releases)
 
-# Schluter integration for Home Assistant
+# Schluter DITRA-HEAT-E-WiFi for Home Assistant
 
-This custom integration connects Schluter DITRA-HEAT-E-WiFi thermostats to Home Assistant.
-It is an alternative to the built-in Schluter integration and uses async I/O through
-`aioschluter`.
+Connect North American Schluter DITRA-HEAT-E-WiFi thermostats to Home Assistant
+through Schluter's cloud service.
 
-## Scope and compatibility
+## Install
 
-- Device support: Schluter DITRA-HEAT-E-WiFi thermostats sold in North America
-- Backend: Schluter North America cloud backend
-- Not supported: thermostats sold in Europe that use a different cloud backend
-- New DITRA-HEAT-E-RS1 thermostats that use https://schluterditraheat.com/ as the backend
+In Home Assistant Marketplace or HACS, add
+`https://github.com/IngoS11/ha-schluter` as a custom **Integration** repository,
+install it, and restart Home Assistant. Then go to **Settings > Devices & services
+> Add integration** and select **Schluter**.
 
-## Installation
+Enter your Schluter account credentials when prompted. If Schluter later rejects
+the saved credentials, Home Assistant should ask you to reauthenticate.
 
-### HACS
+## Features
 
-This repository is a custom repository in HACS.
+- Climate control with manual, schedule, and away modes
+- Temperature, power, and price sensors
+- Optional energy estimate, online status sensor, and heating transition events
 
-1. Open HACS.
-2. Go to Integrations.
-3. Open the menu in the top-right corner and select `Custom repositories`.
-4. Add `https://github.com/IngoS11/ha-schluter` with category `Integration`.
-5. Install the integration and restart Home Assistant.
+The energy sensor estimates use from measured wattage while heating; it is not a
+cumulative energy reading reported by Schluter.
 
-### Manual
+## Compatibility and help
 
-1. Copy `custom_components/schluter/` into your Home Assistant config directory under
-   `custom_components/`.
-2. Restart Home Assistant.
+This integration supports the North American Schluter cloud service. European
+thermostats and DITRA-HEAT-E-RS1 thermostats using `schluterditraheat.com` are
+not supported.
 
-## Setup
-
-1. In Home Assistant, go to **Settings > Devices & Services**.
-2. Select **Add integration**.
-3. Search for `Schluter`.
-4. Enter your Schluter account username and password.
-
-## Entities and features
-
-### Climate
-
-Each thermostat creates one climate entity with:
-
-- HVAC modes: `heat`, `auto`, `off`
-- Target temperature support
-- Preset mode support:
-  - `manual`
-  - `schedule`
-  - `away`
-  - `none`
-
-### Sensors
-
-Each thermostat creates these sensors:
-
-- `Current Temperature` (`°C`)
-- `Target Temperature` (`°C`)
-- `Power` (`W`)
-- `Price` (`$/kWh`)
-- `Energy` (`kWh`, total increasing)
-
-Energy is calculated from elapsed time and measured wattage while heating, and is restored
-across Home Assistant restarts.
-
-### Optional entities
-
-You can enable or disable optional entities from the integration options:
-
-- Online status binary sensor (`binary_sensor`)
-- Energy sensor (`sensor`)
-- Heating event entity (`event`)
-
-Open **Settings > Devices & Services > Schluter > Configure** to change these options.
-
-### Heating transition events
-
-If the heating event entity is enabled, it emits event types when heating state changes:
-
-- `heating_started`
-- `heating_stopped`
-
-## Diagnostics
-
-The integration implements a diagnostics endpoint for support troubleshooting.
-Sensitive fields such as usernames, passwords, and session IDs are redacted.
-
-## Development
-
-Useful commands:
-
-- `ruff check custom_components/schluter tests/components/schluter`
-- `pytest -q tests/components/schluter -q`
-- `pytest -q tests -q`
-
-## Known issue
-
-- Changing credentials from the integration UI is not yet implemented.
+For help, open an [issue](https://github.com/IngoS11/ha-schluter/issues). You can
+download redacted diagnostics from the integration page to include with a report.
