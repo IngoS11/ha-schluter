@@ -13,7 +13,6 @@ from aioschluter import (
     Thermostat,
 )
 from aioschluter.const import (
-    REGULATION_MODE_MANUAL,
     REGULATION_MODE_SCHEDULE,
 )
 
@@ -127,11 +126,12 @@ class SchluterThermostat(SchluterEntity, ClimateEntity):
     async def async_set_preset_mode(self, preset_mode: str) -> None:
         """Set the climate preset mode."""
         if preset_mode == PRESET_SCHEDULE:
-            regulation_mode = REGULATION_MODE_SCHEDULE
-        else:
-            regulation_mode = REGULATION_MODE_MANUAL
+            await self._async_set_regulation_mode(REGULATION_MODE_SCHEDULE)
+            return
 
-        await self._async_set_regulation_mode(regulation_mode)
+        # aioschluter's temperature setter sends RegulationMode=3, which is
+        # permanent Manual mode. RegulationMode=2 is only a temporary override.
+        await self._async_set_temperature(self.thermostat.set_point_temp)
 
     async def _async_set_regulation_mode(self, regulation_mode: int) -> None:
         """Set regulation mode through the Schluter API."""
@@ -150,11 +150,13 @@ class SchluterThermostat(SchluterEntity, ClimateEntity):
         )
 
         try:
-            await self._api.async_set_regulation_mode(
+            success = await self._api.async_set_regulation_mode(
                 session_id,
                 self.serial_number,
                 regulation_mode,
             )
+            if not success:
+                raise UpdateFailed("Schluter rejected the regulation mode change")
             await self.coordinator.async_request_refresh()
         except (InvalidUserPasswordError, InvalidSessionIdError) as err:
             raise ConfigEntryAuthFailed from err
@@ -167,6 +169,11 @@ class SchluterThermostat(SchluterEntity, ClimateEntity):
         if target_temp is None:
             return
 
+        await self._async_set_temperature(target_temp)
+
+    async def _async_set_temperature(self, target_temp: float) -> None:
+        """Set the target temperature and use permanent Manual mode."""
+
         session_id = self.coordinator.session_id
         if session_id is None:
             await self.coordinator.async_request_refresh()
@@ -178,11 +185,13 @@ class SchluterThermostat(SchluterEntity, ClimateEntity):
         _LOGGER.debug("Setting thermostat temperature to %s", target_temp)
 
         try:
-            await self._api.async_set_temperature(
+            success = await self._api.async_set_temperature(
                 session_id,
                 self.serial_number,
                 target_temp,
             )
+            if not success:
+                raise UpdateFailed("Schluter rejected the temperature change")
             await self.coordinator.async_request_refresh()
         except (InvalidUserPasswordError, InvalidSessionIdError) as err:
             raise ConfigEntryAuthFailed from err

@@ -90,17 +90,20 @@ def patch_schluter_api(
 
         async def async_set_regulation_mode(
             self, sessionid: str, serial_number: str, regulation_mode: int
-        ) -> None:
+        ) -> bool:
             for thermostat in thermostat_payload.values():
                 if thermostat.serial_number == serial_number:
                     thermostat.regulation_mode = regulation_mode
+            return True
 
         async def async_set_temperature(
             self, sessionid: str, serial_number: str, target_temp: float
-        ) -> None:
+        ) -> bool:
             for thermostat in thermostat_payload.values():
                 if thermostat.serial_number == serial_number:
                     thermostat.set_point_temp = target_temp
+                    thermostat.regulation_mode = 3
+            return True
 
     monkeypatch.setattr("custom_components.schluter.SchluterApi", FakeSchluterApi)
     monkeypatch.setattr(
