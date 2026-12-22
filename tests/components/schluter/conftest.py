@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from types import SimpleNamespace
 from typing import Any
 
@@ -21,6 +21,9 @@ class ApiBehavior:
 
     invalid_credentials: bool = False
     cannot_connect: bool = False
+    reject_all_sessions: bool = False
+    rejected_session_ids: set[str] = field(default_factory=set)
+    login_count: int = 0
 
 
 @pytest.fixture
@@ -50,7 +53,7 @@ def patch_schluter_api(
     thermostat_payload: dict[str, Any],
 ) -> ApiBehavior:
     """Patch Schluter API with a controllable fake implementation."""
-    from aioschluter import ApiError, InvalidUserPasswordError
+    from aioschluter import ApiError, InvalidSessionIdError, InvalidUserPasswordError
 
     behavior = ApiBehavior()
 
@@ -67,11 +70,19 @@ def patch_schluter_api(
             if behavior.cannot_connect:
                 raise ApiError(500)
 
+            behavior.login_count += 1
             self.sessionid = f"{username}-session"
+            if behavior.login_count > 1:
+                self.sessionid += f"-{behavior.login_count}"
             self.sessionid_timestamp = dt_util.utcnow()
             return self.sessionid
 
         async def async_get_current_thermostats(self, sessionid: str) -> dict[str, Any]:
+            if behavior.reject_all_sessions or (
+                sessionid in behavior.rejected_session_ids
+            ):
+                raise InvalidSessionIdError("Invalid or expired session")
+
             return {
                 thermostat_id: SimpleNamespace(**vars(thermostat))
                 for thermostat_id, thermostat in thermostat_payload.items()
