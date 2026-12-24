@@ -1,4 +1,5 @@
 [![HACS](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
+[![Maintenance](https://img.shields.io/maintenance/yes/2026.svg)](https://github.com/IngoS11/ha-schluter/commits/main)
 [![Latest release](https://img.shields.io/github/v/release/IngoS11/ha-schluter?include_prereleases)](https://github.com/IngoS11/ha-schluter/releases)
 
 # Schluter DITRA-HEAT-E-WiFi for Home Assistant
