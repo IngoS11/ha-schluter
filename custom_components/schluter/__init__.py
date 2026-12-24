@@ -121,30 +121,37 @@ class SchluterDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Thermostat]]
         self._capture_heating_transitions(data)
         super().async_set_updated_data(data)
 
+    async def _async_create_session(self, reason: str) -> str:
+        """Create a Schluter cloud session and log why it was requested."""
+        _LOGGER.debug("Creating cloud session: %s", reason)
+        session_id = await self._api.async_get_sessionid(
+            self._username,
+            self._password,
+        )
+        _LOGGER.debug("Cloud session created: %s", reason)
+        return session_id
+
     async def _async_update_data(self) -> dict[str, Thermostat]:
         """Fetch thermostat data from the API."""
         try:
             async with asyncio.timeout(10):
                 if self._sessionid is None:
-                    self._sessionid = await self._api.async_get_sessionid(
-                        self._username,
-                        self._password,
+                    self._sessionid = await self._async_create_session(
+                        "no active session"
                     )
 
                 session_timestamp = self._api.sessionid_timestamp
                 if session_timestamp is None:
-                    self._sessionid = await self._api.async_get_sessionid(
-                        self._username,
-                        self._password,
+                    self._sessionid = await self._async_create_session(
+                        "session creation time unavailable"
                     )
                 else:
                     expiration_timestamp = dt_util.as_utc(
                         session_timestamp + timedelta(days=1)
                     )
                     if expiration_timestamp <= dt_util.utcnow():
-                        self._sessionid = await self._api.async_get_sessionid(
-                            self._username,
-                            self._password,
+                        self._sessionid = await self._async_create_session(
+                            "24-hour session lifetime elapsed"
                         )
 
                 thermostats = await self._api.async_get_current_thermostats(
@@ -157,9 +164,8 @@ class SchluterDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Thermostat]]
         except InvalidSessionIdError:
             _LOGGER.debug("The cloud rejected the active session; attempting login")
             try:
-                self._sessionid = await self._api.async_get_sessionid(
-                    self._username,
-                    self._password,
+                self._sessionid = await self._async_create_session(
+                    "server rejected active session"
                 )
                 _LOGGER.debug(
                     "Cloud login succeeded after session rejection; "
