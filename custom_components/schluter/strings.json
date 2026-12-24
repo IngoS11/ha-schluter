@@ -35,7 +35,7 @@
         "description": "Choose which optional entities to create",
         "data": {
           "enable_online_status_sensor": "Create online status binary sensor",
-          "enable_energy_sensor": "Create energy sensor",
+          "enable_energy_sensor": "Create energy usage sensors",
           "enable_price_sensor": "Create price sensor",
           "enable_heating_event": "Create heating event entity"
         }
