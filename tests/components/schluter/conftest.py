@@ -24,6 +24,18 @@ class ApiBehavior:
     reject_all_sessions: bool = False
     rejected_session_ids: set[str] = field(default_factory=set)
     login_count: int = 0
+    energy_usage_requests: int = 0
+    last_energy_history_days: int | None = None
+    energy_usage_records: list[dict[str, Any]] = field(
+        default_factory=lambda: [
+            {
+                "Usage": [
+                    {"EnergyKWattHour": 0.25},
+                    {"EnergyKWattHour": 0.12},
+                ]
+            }
+        ]
+    )
 
 
 @pytest.fixture
@@ -87,6 +99,22 @@ def patch_schluter_api(
                 thermostat_id: SimpleNamespace(**vars(thermostat))
                 for thermostat_id, thermostat in thermostat_payload.items()
             }
+
+        async def async_get_energy_usage(
+            self,
+            sessionid: str,
+            serialnumber: str,
+            day: Any,
+            history_days: int = 0,
+        ) -> list[dict[str, Any]]:
+            if behavior.reject_all_sessions or (
+                sessionid in behavior.rejected_session_ids
+            ):
+                raise InvalidSessionIdError("Invalid or expired session")
+
+            behavior.energy_usage_requests += 1
+            behavior.last_energy_history_days = history_days
+            return behavior.energy_usage_records
 
         async def async_set_regulation_mode(
             self, sessionid: str, serial_number: str, regulation_mode: int

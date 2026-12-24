@@ -1,9 +1,12 @@
 """Constants for the Schluter integration."""
 
+from datetime import timedelta
+
 from homeassistant.const import Platform
 
 DOMAIN = "schluter"
 ZERO_WATTS = 0
+ENERGY_UPDATE_INTERVAL = timedelta(minutes=15)
 
 PRESET_MANUAL = "manual"
 PRESET_SCHEDULE = "schedule"

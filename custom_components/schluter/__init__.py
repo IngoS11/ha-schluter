@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import date, timedelta
 import logging
+import math
 from typing import Any
 
 from aiohttp.client_exceptions import ClientConnectorError
@@ -26,16 +27,28 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    CONF_ENABLE_ENERGY_SENSOR,
+    DEFAULT_ENABLE_ENERGY_SENSOR,
+    DOMAIN,
+    ENERGY_UPDATE_INTERVAL,
     HEATING_STARTED_EVENT,
     HEATING_STOPPED_EVENT,
     PLATFORMS,
-    DOMAIN,
 )
 
 _LOGGER = logging.getLogger(__name__)
 
 
 type SchluterConfigEntry = ConfigEntry["SchluterData"]
+
+
+@dataclass(frozen=True)
+class SchluterEnergyTotals:
+    """Energy totals for rolling periods returned by the Schluter API."""
+
+    today: float
+    last_7_days: float
+    last_30_days: float
 
 
 async def async_setup(hass: HomeAssistant, config: Config) -> bool:
@@ -57,9 +70,22 @@ async def async_setup_entry(hass: HomeAssistant, entry: SchluterConfigEntry) -> 
     coordinator = SchluterDataUpdateCoordinator(hass, api, username, password)
     await coordinator.async_config_entry_first_refresh()
 
+    energy_coordinator: SchluterEnergyUsageCoordinator | None = None
+    if entry.options.get(
+        CONF_ENABLE_ENERGY_SENSOR,
+        DEFAULT_ENABLE_ENERGY_SENSOR,
+    ):
+        energy_coordinator = SchluterEnergyUsageCoordinator(
+            hass,
+            api,
+            coordinator,
+        )
+        await energy_coordinator.async_refresh()
+
     runtime_data = SchluterData(
         api=api,
         coordinator=coordinator,
+        energy_coordinator=energy_coordinator,
     )
     entry.runtime_data = runtime_data
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = runtime_data
@@ -225,10 +251,153 @@ class SchluterDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Thermostat]]
             self._last_heating_state[thermostat_id] = is_heating
 
 
+class SchluterEnergyUsageCoordinator(
+    DataUpdateCoordinator[dict[str, SchluterEnergyTotals | None]]
+):
+    """Coordinate energy usage updates separately from thermostat polling."""
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        api: SchluterApi,
+        thermostat_coordinator: SchluterDataUpdateCoordinator,
+    ) -> None:
+        """Initialize the energy usage coordinator."""
+        self._api = api
+        self._thermostat_coordinator = thermostat_coordinator
+        super().__init__(
+            hass,
+            _LOGGER,
+            name=f"{DOMAIN}_energy_usage",
+            update_interval=ENERGY_UPDATE_INTERVAL,
+        )
+
+    async def _async_update_data(self) -> dict[str, SchluterEnergyTotals | None]:
+        """Fetch the API's current, 7-day, and 30-day totals."""
+        thermostats = self._thermostat_coordinator.data
+        session_id = self._thermostat_coordinator.session_id
+        if not thermostats or session_id is None:
+            raise UpdateFailed("Thermostat data is not available for energy usage")
+
+        day = dt_util.now().date()
+        try:
+            async with asyncio.timeout(10):
+                return await self._async_fetch_energy_usage(
+                    session_id,
+                    thermostats,
+                    day,
+                )
+        except InvalidSessionIdError:
+            await self._thermostat_coordinator.async_request_refresh()
+            session_id = self._thermostat_coordinator.session_id
+            if session_id is None:
+                raise UpdateFailed("Unable to renew the cloud session for energy usage")
+
+            try:
+                async with asyncio.timeout(10):
+                    return await self._async_fetch_energy_usage(
+                        session_id,
+                        thermostats,
+                        day,
+                    )
+            except InvalidSessionIdError as err:
+                raise UpdateFailed(
+                    "Cloud rejected energy usage after session renewal"
+                ) from err
+            except (ApiError, ClientConnectorError, TimeoutError) as err:
+                raise UpdateFailed(err) from err
+
+        except (ApiError, ClientConnectorError, TimeoutError) as err:
+            raise UpdateFailed(err) from err
+
+    async def _async_fetch_energy_usage(
+        self,
+        session_id: str,
+        thermostats: dict[str, Thermostat],
+        day: date,
+    ) -> dict[str, SchluterEnergyTotals | None]:
+        """Fetch and total the API's current, 7-day, and 30-day periods."""
+        thermostat_ids = list(thermostats)
+        records_by_thermostat = await asyncio.gather(
+            *(
+                self._api.async_get_energy_usage(
+                    session_id,
+                    thermostats[thermostat_id].serial_number,
+                    day,
+                    history_days=29,
+                )
+                for thermostat_id in thermostat_ids
+            )
+        )
+        energy_usage: dict[str, SchluterEnergyTotals | None] = {}
+        for thermostat_id, records in zip(
+            thermostat_ids,
+            records_by_thermostat,
+            strict=True,
+        ):
+            totals = self._energy_totals(records)
+            energy_usage[thermostat_id] = totals
+            _LOGGER.debug(
+                "Energy usage update for %s: today=%s kWh, last 7 days=%s kWh, "
+                "last 30 days=%s kWh",
+                thermostats[thermostat_id].name,
+                totals.today if totals is not None else None,
+                totals.last_7_days if totals is not None else None,
+                totals.last_30_days if totals is not None else None,
+            )
+
+        return energy_usage
+
+    @staticmethod
+    def _energy_totals(
+        records: list[dict[str, Any]],
+    ) -> SchluterEnergyTotals | None:
+        """Sum daily hourly usage into current, 7-day, and 30-day totals."""
+        if not records:
+            return None
+
+        daily_totals = [
+            SchluterEnergyUsageCoordinator._daily_energy_total(record)
+            for record in records[:30]
+        ]
+        return SchluterEnergyTotals(
+            today=daily_totals[0],
+            last_7_days=math.fsum(daily_totals[:7]),
+            last_30_days=math.fsum(daily_totals),
+        )
+
+    @staticmethod
+    def _daily_energy_total(record: dict[str, Any]) -> float:
+        """Sum hourly kWh values returned for one day."""
+        hourly_usage = record.get("Usage")
+        if not isinstance(hourly_usage, list):
+            raise UpdateFailed("Energy usage response has no hourly usage list")
+
+        values: list[float] = []
+        for hour in hourly_usage:
+            if not isinstance(hour, dict) or "EnergyKWattHour" not in hour:
+                raise UpdateFailed("Energy usage response has an invalid hourly record")
+
+            value = hour["EnergyKWattHour"]
+            if value is None:
+                continue
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not math.isfinite(value)
+                or value < 0
+            ):
+                raise UpdateFailed("Energy usage response has an invalid energy value")
+            values.append(float(value))
+
+        return math.fsum(values)
+
+
 @dataclass
 class SchluterData:
     """Runtime data for Schluter integration."""
 
     api: SchluterApi
     coordinator: SchluterDataUpdateCoordinator
+    energy_coordinator: SchluterEnergyUsageCoordinator | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
