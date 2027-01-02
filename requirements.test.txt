@@ -6,4 +6,4 @@ pytest-cov
 pre-commit
 pytest-homeassistant==2026.12.3
 # Match Home Assistant's package_constraints.txt for the Bluetooth test fixture.
-habluetooth==10.0.1
+habluetooth==7.2.1
