@@ -1,6 +1,6 @@
 [![HACS](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
+[![Maintenance](https://img.shields.io/maintenance/yes/2027.svg)](https://github.com/IngoS11/ha-schluter/commits/main)
 [![Latest release](https://img.shields.io/github/v/release/IngoS11/ha-schluter?include_prereleases)](https://github.com/IngoS11/ha-schluter/releases)
-[![Maintained](https://img.shields.io/maintenance/yes/2027.svg)](https://github.com/IngoS11/ha-schluter)
 
 # Schluter DITRA-HEAT-E-WiFi for Home Assistant
 
@@ -20,11 +20,14 @@ the saved credentials, Home Assistant should ask you to reauthenticate.
 ## Features
 
 - Climate control with manual, schedule, and away modes
-- Temperature, power, and price sensors
-- Optional energy estimate, online status sensor, and heating transition events
+- Temperature and power sensors
+- Optional price sensor and energy usage sensors for today, the last 7 days,
+  and the last 30 days
+- Optional online status sensor and heating transition events
 
-The energy sensor estimates use from measured wattage while heating; it is not a
-cumulative energy reading reported by Schluter.
+The energy sensors report Schluter's usage totals for today, the last 7 days,
+and the last 30 days. They update every 15 minutes and are rolling period
+totals, not lifetime counters.
 
 ## Compatibility and help
 

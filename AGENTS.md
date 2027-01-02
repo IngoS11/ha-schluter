@@ -54,6 +54,9 @@ This repository contains the Schluter DIETRA-HEAT Integration for Home Assistant
 
 ### Documentation Standards
 
+- The README maintenance badge uses the current year in its Shields.io URL.
+  Update the year each January so the badge does not report the project as
+  unmaintained.
 - **File Headers**: Short and concise
   ```python
   """Integration for Peblar EV chargers."""

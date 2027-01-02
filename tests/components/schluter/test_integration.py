@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 import logging
 from types import SimpleNamespace
 
@@ -40,12 +40,12 @@ async def test_existing_entities_keep_legacy_unique_ids(
         "Living Room-power",
         "Living Room-monetary",
         "Living Room-energy",
+        "Living Room-energy-last-7-days",
+        "Living Room-energy-last-30-days",
     } <= unique_ids
 
 
-async def test_options_disable_optional_entities(
-    hass, patch_schluter_api
-) -> None:
+async def test_options_disable_optional_entities(hass, patch_schluter_api) -> None:
     """Test options flow toggles optional entity creation."""
     from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
     from pytest_homeassistant.common import MockConfigEntry
@@ -67,14 +67,13 @@ async def test_options_disable_optional_entities(
     await hass.async_block_till_done()
 
     assert hass.states.get("sensor.living_room_energy") is None
+    assert patch_schluter_api.energy_usage_requests == 0
     assert hass.states.get("sensor.living_room_price") is None
     assert hass.states.get("binary_sensor.living_room_online_status") is None
     assert hass.states.get("event.living_room_heating_event") is None
 
 
-async def test_climate_preset_mode(
-    hass, setup_integration, thermostat_payload
-) -> None:
+async def test_climate_preset_mode(hass, setup_integration, thermostat_payload) -> None:
     """Test climate preset mode support and API mapping."""
     registry = er.async_get(hass)
     climate_entries = [
@@ -98,8 +97,7 @@ async def test_climate_preset_mode(
     )
 
     assert (
-        thermostat_payload["thermostat_1"].regulation_mode
-        == REGULATION_MODE_SCHEDULE
+        thermostat_payload["thermostat_1"].regulation_mode == REGULATION_MODE_SCHEDULE
     )
 
 
@@ -138,33 +136,56 @@ async def test_coordinator_surfaces_rejected_replacement_session(
     assert "test_user-session" not in messages
 
 
-async def test_energy_sensor_uses_elapsed_time(
-    hass, setup_integration, thermostat_payload, monkeypatch
+async def test_energy_sensor_uses_api_usage(
+    hass, setup_integration, patch_schluter_api
 ) -> None:
-    """Test energy sensor uses elapsed-time accumulation."""
-    base = datetime(2026, 1, 1, 0, 0, 0)
-    monkeypatch.setattr(
-        "custom_components.schluter.sensor.dt_util.utcnow", lambda: base
-    )
+    """Test energy sensor reports the API's hourly usage total."""
+    patch_schluter_api.energy_usage_records = [
+        {
+            "Usage": [
+                {"EnergyKWattHour": 0.25},
+                {"EnergyKWattHour": 0.12},
+                {"EnergyKWattHour": None},
+            ]
+        },
+        {"Usage": [{"EnergyKWattHour": 0.1}]},
+        {"Usage": [{"EnergyKWattHour": 0.2}]},
+    ]
+    await setup_integration.runtime_data.coordinator._async_update_data()
+    assert patch_schluter_api.energy_usage_requests == 1
 
-    coordinator = setup_integration.runtime_data.coordinator
-    first = SimpleNamespace(**vars(coordinator.data["thermostat_1"]))
-    first.is_heating = True
-    first.load_measured_watt = 1000
-    coordinator.async_set_updated_data({"thermostat_1": first})
+    await setup_integration.runtime_data.energy_coordinator.async_refresh()
     await hass.async_block_till_done()
 
-    monkeypatch.setattr(
-        "custom_components.schluter.sensor.dt_util.utcnow",
-        lambda: base + timedelta(hours=1),
-    )
-    second = SimpleNamespace(**vars(first))
-    coordinator.async_set_updated_data({"thermostat_1": second})
-    await hass.async_block_till_done()
-
-    energy_state = hass.states.get("sensor.living_room_energy")
+    energy_state = hass.states.get("sensor.living_room_energy_used_today")
     assert energy_state is not None
-    assert float(energy_state.state) == pytest.approx(1.0, rel=1e-2)
+    assert float(energy_state.state) == pytest.approx(0.37)
+    last_7_days = hass.states.get("sensor.living_room_energy_used_last_7_days")
+    assert last_7_days is not None
+    assert float(last_7_days.state) == pytest.approx(0.67)
+    last_30_days = hass.states.get("sensor.living_room_energy_used_last_30_days")
+    assert last_30_days is not None
+    assert float(last_30_days.state) == pytest.approx(0.67)
+    assert patch_schluter_api.energy_usage_requests == 2
+    assert patch_schluter_api.last_energy_history_days == 29
+
+
+async def test_energy_coordinator_renews_rejected_session(
+    hass, setup_integration, patch_schluter_api
+) -> None:
+    """Test the energy endpoint can recover after rejecting a session."""
+    coordinator = setup_integration.runtime_data.coordinator
+    energy_coordinator = setup_integration.runtime_data.energy_coordinator
+    expired_session = coordinator.session_id
+    assert expired_session is not None
+    patch_schluter_api.rejected_session_ids.add(expired_session)
+
+    await energy_coordinator.async_refresh()
+    await hass.async_block_till_done()
+
+    assert coordinator.session_id == "test_user-session-2"
+    assert energy_coordinator.last_update_success
+    assert energy_coordinator.data["thermostat_1"].today == pytest.approx(0.37)
 
 
 async def test_heating_event_entity(
